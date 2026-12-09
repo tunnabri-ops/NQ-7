@@ -1,0 +1,4 @@
+node_modules/
+nq7-out/
+*.log
+.DS_Store

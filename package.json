@@ -1,0 +1,15 @@
+{
+  "name": "nq-7",
+  "version": "1.0.0",
+  "description": "Turn the ideas in your notes into a planned overnight queue: score them, fit the best set inside a token budget and time window, scaffold a brief per project. Zero dependencies.",
+  "main": "src/nq7.js",
+  "bin": { "nq7": "src/cli.js" },
+  "scripts": {
+    "test": "node --test",
+    "serve": "node src/cli.js serve",
+    "plan": "node src/cli.js plan examples/ideas.md"
+  },
+  "keywords": ["ai-agents", "idea-queue", "token-budget", "productivity", "mcp", "zero-dependencies"],
+  "license": "MIT",
+  "engines": { "node": ">=18" }
+}
