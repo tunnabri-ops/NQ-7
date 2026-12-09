@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NQ-7 — overnight idea queue planner</title>
+<style>
+  :root { color-scheme: dark; --bg:#0b1020; --card:#141b33; --line:#26315a; --text:#e8ecff; --muted:#9aa7d4; --accent:#ffd166; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:16px/1.5 system-ui, sans-serif; background:var(--bg); color:var(--text); }
+  main { max-width: 960px; margin: 0 auto; padding: 28px 18px 60px; }
+  h1 { margin: 0 0 4px; font-size: 34px; letter-spacing: .5px; }
+  h1 span { color: var(--accent); }
+  p.lede { color: var(--muted); margin-top: 0; }
+  textarea { width:100%; min-height:220px; background:var(--card); color:var(--text); border:1px solid var(--line); border-radius:12px; padding:14px; font:14px/1.55 ui-monospace, monospace; }
+  .row { display:flex; gap:14px; flex-wrap:wrap; align-items:end; margin:16px 0; }
+  label { display:grid; gap:6px; color:var(--muted); font-size:14px; }
+  input { background:var(--card); color:var(--text); border:1px solid var(--line); border-radius:10px; padding:10px 12px; width:170px; }
+  button { background:var(--accent); color:#1a1405; border:0; border-radius:10px; padding:12px 22px; font-weight:700; cursor:pointer; }
+  button:hover { filter:brightness(1.07); }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:16px 18px; margin:14px 0; }
+  .meta { color:var(--muted); font-size:14px; }
+  .score { color:var(--accent); font-weight:700; }
+  details { margin-top:10px; } summary { cursor:pointer; color:var(--accent); }
+  pre { white-space:pre-wrap; background:#0d1330; border:1px solid var(--line); border-radius:10px; padding:14px; overflow:auto; }
+  .err { color:#ff8fa3; }
+</style>
+</head>
+<body>
+<main>
+  <h1>NQ<span>-7</span></h1>
+  <p class="lede">Paste the ideas from your notes. NQ-7 scores them, fits the best set inside tonight's token budget and time window, and drafts a buildable brief for each. Token figures are estimates.</p>
+
+  <textarea id="notes">## Invoice reminder bot for freelancers
+impact: 5
+effort: medium
+audience: solo freelancers
+priority: high
+Freelancers forget to chase late invoices. A small bot that sends polite reminders on a schedule would save hours every month. #api #bot
+
+## Photo-to-recipe page
+effort: small
+Upload a fridge photo, get three recipes from what is visible. #web #ui
+
+- [ ] A checklist template for launching a small tool
+- [ ] Idea: daily standup notes summariser #api</textarea>
+
+  <div class="row">
+    <label>Token budget <input id="budget" type="number" value="60000" min="0" step="1000"></label>
+    <label>Window (minutes) <input id="window" type="number" value="480" min="0" step="30"></label>
+    <button id="plan" type="button">Plan tonight</button>
+  </div>
+
+  <div id="out" aria-live="polite"></div>
+</main>
+<script>
+const out = document.getElementById('out');
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+document.getElementById('plan').addEventListener('click', async () => {
+  out.innerHTML = '<p class="meta">Planning…</p>';
+  try {
+    const res = await fetch('/api/plan', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        text: document.getElementById('notes').value,
+        budgetTokens: Number(document.getElementById('budget').value),
+        windowMinutes: Number(document.getElementById('window').value),
+      }),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'Request failed');
+    const p = data.plan;
+    let html = '<div class="card"><strong>Tonight: ' + p.jobs.length + ' job(s)</strong> · ~' +
+      p.usedTokens.toLocaleString('en-GB') + ' of ' + p.budgetTokens.toLocaleString('en-GB') +
+      ' tokens · ~' + p.usedMinutes + ' of ' + p.windowMinutes + ' minutes</div>';
+    for (const job of p.jobs) {
+      html += '<div class="card"><span class="score">' + job.score + '/100</span> <strong>' +
+        job.order + '. ' + esc(job.title) + '</strong><div class="meta">~' +
+        job.tokens.toLocaleString('en-GB') + ' tokens · ~' + job.minutes +
+        ' min · starts +' + job.startMinute + ' min</div>' +
+        '<details><summary>Project brief</summary><pre>' + esc(job.brief) + '</pre></details></div>';
+    }
+    if (p.deferred.length) {
+      html += '<div class="card"><strong>Deferred</strong>' +
+        p.deferred.map((d) => '<div class="meta">- ' + esc(d.title) + ' (' + esc(d.reason) + ')</div>').join('') + '</div>';
+    }
+    if (!data.ideas.length) html = '<p class="err">No ideas found. Use ## headings, - [ ] checkboxes, or "Idea:" lines.</p>';
+    out.innerHTML = html;
+  } catch (err) {
+    out.innerHTML = '<p class="err">' + esc(err.message) + '</p>';
+  }
+});
+</script>
+</body>
+</html>
